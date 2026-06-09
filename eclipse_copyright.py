@@ -249,6 +249,22 @@ def years_with_current_year(years: str | None) -> str:
     return ",".join(parts)
 
 
+def merged_years_with_current_year(*year_groups: str | None) -> str:
+    parts: list[str] = []
+    for years in year_groups:
+        if not years:
+            continue
+        for part in years.split(","):
+            year = part.strip()
+            if year and year not in parts:
+                parts.append(year)
+
+    current = current_year()
+    if current not in parts:
+        parts.append(current)
+    return ",".join(parts)
+
+
 def format_header_line(style: HeaderStyle, text: str) -> str:
     if style == "html":
         if not text:
@@ -289,8 +305,9 @@ def build_header(
         lines.append(format_header_line(style, f"Copyright (c) {years} {company}"))
 
     if include_arena:
-        lines.append(format_header_line(style, f"Copyright (c) {arena_years or current_year()} {ARENA_COMPANY}"))
-    lines.append(format_header_line(style, f"Copyright (c) {years_with_current_year(eclipse_years)} {ECLIPSE_COMPANY}"))
+        lines.append(format_header_line(style, f"Copyright (c) {years_with_current_year(arena_years)} {ARENA_COMPANY}"))
+    contributor_years = merged_years_with_current_year(eclipse_years, arena_years if include_arena else None)
+    lines.append(format_header_line(style, f"Copyright (c) {contributor_years} {ECLIPSE_COMPANY}"))
     lines.extend(format_header_line(style, text) for text in NOTICE_TEXT)
 
     lines.append(header_end_line(style))

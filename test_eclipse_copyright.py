@@ -308,6 +308,31 @@ class ContributorsCopyrightRuleTest(unittest.TestCase):
             normalized,
         )
 
+    def test_normalized_content_adds_current_year_to_arena_and_contributors(self) -> None:
+        content = "\n".join(
+            [
+                "/********************************************************************************",
+                " * Copyright (c) 2024 T-Systems International GmbH",
+                " * Copyright (c) 2024 Contributors to the Eclipse Foundation",
+                " * Copyright (c) 2025 ARENA2036 e.V.",
+                " ********************************************************************************/",
+                "",
+                "export const theme = {};",
+                "",
+            ]
+        )
+
+        with mock.patch.object(copyright_validator, "current_year", return_value="2026"):
+            normalized = copyright_validator.normalized_content(content, include_arena=True)
+
+        self.assertIn(" * Copyright (c) 2024 T-Systems International GmbH", normalized)
+        self.assertIn(" * Copyright (c) 2025,2026 ARENA2036 e.V.", normalized)
+        self.assertIn(
+            " * Copyright (c) 2024,2025,2026 Contributors to the Eclipse Foundation",
+            normalized,
+        )
+
+
 class SupportedFileTypeTest(unittest.TestCase):
     def test_default_suffixes_include_web_and_yaml_file_types(self) -> None:
         self.assertEqual(
