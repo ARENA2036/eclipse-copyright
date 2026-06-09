@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eclipse-copyright"
+version = "0.1.0"
+description = "Validate and normalize Eclipse/Apache-2.0 copyright headers."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+
+[project.scripts]
+copyright = "eclipse_copyright:main"
+
+[tool.setuptools]
+py-modules = ["eclipse_copyright"]
