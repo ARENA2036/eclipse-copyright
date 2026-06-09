@@ -82,17 +82,17 @@ class IncludeArgumentTest(unittest.TestCase):
         self.assertEqual("puml,mmd", args.include)
 
     def test_parse_include_suffixes_defaults_to_java_and_python(self) -> None:
-        self.assertEqual((".java", ".py"), copyright_validator.parse_include_suffixes(None))
+        self.assertEqual(copyright_validator.DEFAULT_SUFFIXES, copyright_validator.parse_include_suffixes(None))
 
     def test_parse_include_suffixes_adds_optional_types(self) -> None:
         self.assertEqual(
-            (".java", ".py", ".puml", ".mmd"),
+            (*copyright_validator.DEFAULT_SUFFIXES, ".puml", ".mmd"),
             copyright_validator.parse_include_suffixes("puml,mmd"),
         )
 
     def test_parse_include_suffixes_accepts_dot_prefix_and_ignores_default_duplicates(self) -> None:
         self.assertEqual(
-            (".java", ".py", ".mmd"),
+            (*copyright_validator.DEFAULT_SUFFIXES, ".mmd"),
             copyright_validator.parse_include_suffixes(".java,py,.mmd,mmd"),
         )
 
@@ -308,15 +308,55 @@ class ContributorsCopyrightRuleTest(unittest.TestCase):
             normalized,
         )
 
+    def test_normalized_content_adds_current_year_to_arena_and_contributors(self) -> None:
+        content = "\n".join(
+            [
+                "/********************************************************************************",
+                " * Copyright (c) 2024 T-Systems International GmbH",
+                " * Copyright (c) 2024 Contributors to the Eclipse Foundation",
+                " * Copyright (c) 2025 ARENA2036 e.V.",
+                " ********************************************************************************/",
+                "",
+                "export const theme = {};",
+                "",
+            ]
+        )
+
+        with mock.patch.object(copyright_validator, "current_year", return_value="2026"):
+            normalized = copyright_validator.normalized_content(content, include_arena=True)
+
+        self.assertIn(" * Copyright (c) 2024 T-Systems International GmbH", normalized)
+        self.assertIn(" * Copyright (c) 2025,2026 ARENA2036 e.V.", normalized)
+        self.assertIn(
+            " * Copyright (c) 2024,2025,2026 Contributors to the Eclipse Foundation",
+            normalized,
+        )
+
 
 class SupportedFileTypeTest(unittest.TestCase):
+    def test_default_suffixes_include_web_and_yaml_file_types(self) -> None:
+        self.assertEqual(
+            (".java", ".py", ".html", ".js", ".ts", ".yaml", ".yml", ".tsx", ".jsx"),
+            copyright_validator.DEFAULT_SUFFIXES,
+        )
+
+    def test_header_style_for_path_maps_default_file_types(self) -> None:
+        self.assertEqual("html", copyright_validator.header_style_for_path(Path("index.html")))
+        self.assertEqual("java", copyright_validator.header_style_for_path(Path("app.js")))
+        self.assertEqual("java", copyright_validator.header_style_for_path(Path("app.ts")))
+        self.assertEqual("java", copyright_validator.header_style_for_path(Path("View.jsx")))
+        self.assertEqual("java", copyright_validator.header_style_for_path(Path("View.tsx")))
+        self.assertEqual("hash", copyright_validator.header_style_for_path(Path("workflow.yaml")))
+        self.assertEqual("hash", copyright_validator.header_style_for_path(Path("workflow.yml")))
+
     def test_header_border_for_style_replaces_each_border_character_with_comment_prefix(self) -> None:
         self.assertEqual("#" * len(copyright_validator.HEADER_BORDER), copyright_validator.header_border_for_style("python"))
+        self.assertEqual("#" * len(copyright_validator.HEADER_BORDER), copyright_validator.header_border_for_style("hash"))
         self.assertEqual("'" * len(copyright_validator.HEADER_BORDER), copyright_validator.header_border_for_style("puml"))
         self.assertEqual("%" * len(copyright_validator.HEADER_BORDER), copyright_validator.header_border_for_style("mmd"))
 
     def test_header_border_for_style_always_matches_header_border_length(self) -> None:
-        for style in ("java", "python", "puml", "mmd"):
+        for style in ("java", "python", "hash", "puml", "mmd"):
             self.assertEqual(
                 len(copyright_validator.HEADER_BORDER),
                 len(copyright_validator.header_border_for_style(style)),
@@ -434,6 +474,110 @@ class SupportedFileTypeTest(unittest.TestCase):
         self.assertIn("flowchart TD\n", normalized)
         self.assertIn(f"%% {border}", normalized)
 
+    def test_html_header_uses_html_comments(self) -> None:
+        with mock.patch.object(copyright_validator, "current_year", return_value="2026"):
+            normalized = copyright_validator.normalized_content(
+                "<!doctype html>\n<html></html>\n",
+                include_arena=False,
+                style="html",
+            )
+
+        self.assertTrue(
+            normalized.startswith(
+                "<!--\n"
+                "- Copyright (c) 2026 Contributors to the Eclipse Foundation"
+            )
+        )
+        self.assertIn("- SPDX-License-Identifier: Apache-2.0", normalized)
+        self.assertIn("-->\n\n<!doctype html>", normalized)
+
+    def test_html_header_preserves_existing_third_party_copyrights(self) -> None:
+        content = "\n".join(
+            [
+                "<!--",
+                "- Copyright (c) 2021,2022 FEV Consulting GmbH",
+                "- Copyright (c) 2021,2024 T-Systems International GmbH",
+                "- Copyright (c) 2021,2022,2024 Contributors to the Eclipse Foundation",
+                "-->",
+                "<!doctype html>",
+                "",
+            ]
+        )
+
+        with mock.patch.object(copyright_validator, "current_year", return_value="2026"):
+            normalized = copyright_validator.normalized_content(
+                content,
+                include_arena=True,
+                style="html",
+            )
+
+        self.assertIn("- Copyright (c) 2021,2022 FEV Consulting GmbH", normalized)
+        self.assertIn("- Copyright (c) 2021,2024 T-Systems International GmbH", normalized)
+        self.assertIn("- Copyright (c) 2026 ARENA2036 e.V.", normalized)
+        self.assertIn(
+            "- Copyright (c) 2021,2022,2024,2026 Contributors to the Eclipse Foundation",
+            normalized,
+        )
+        self.assertIn("- SPDX-License-Identifier: Apache-2.0", normalized)
+        self.assertIn("-->\n\n<!doctype html>", normalized)
+
+    def test_javascript_header_uses_block_comments(self) -> None:
+        with mock.patch.object(copyright_validator, "current_year", return_value="2026"):
+            normalized = copyright_validator.normalized_content(
+                "console.log('hello');\n",
+                include_arena=False,
+                style="java",
+            )
+
+        self.assertTrue(
+            normalized.startswith("/********************************************************************************\n")
+        )
+        self.assertIn(" * SPDX-License-Identifier: Apache-2.0", normalized)
+        self.assertIn(
+            " ********************************************************************************/\n\nconsole.log('hello');",
+            normalized,
+        )
+
+    def test_yaml_header_uses_hash_comments(self) -> None:
+        border = copyright_validator.header_border_for_style("hash")
+
+        with mock.patch.object(copyright_validator, "current_year", return_value="2026"):
+            normalized = copyright_validator.normalized_content(
+                "name: CI\n",
+                include_arena=False,
+                style="hash",
+            )
+
+        self.assertTrue(
+            normalized.startswith(
+                f"#{border}\n"
+                "# Copyright (c) 2026 Contributors to the Eclipse Foundation"
+            )
+        )
+        self.assertIn("# SPDX-License-Identifier: Apache-2.0", normalized)
+        self.assertIn(f"#{border}\n\nname: CI", normalized)
+
+    def test_yaml_header_does_not_preserve_python_encoding_prolog(self) -> None:
+        with mock.patch.object(copyright_validator, "current_year", return_value="2026"):
+            normalized = copyright_validator.normalized_content(
+                "# coding: utf-8\nname: CI\n",
+                include_arena=False,
+                style="hash",
+            )
+
+        self.assertTrue(normalized.startswith("#" + copyright_validator.header_border_for_style("hash")))
+        self.assertIn("\n\n# coding: utf-8\nname: CI\n", normalized)
+
+    def test_html_split_keeps_non_header_leading_comment(self) -> None:
+        with mock.patch.object(copyright_validator, "current_year", return_value="2026"):
+            normalized = copyright_validator.normalized_content(
+                "<!-- app shell marker -->\n<!doctype html>\n",
+                include_arena=False,
+                style="html",
+            )
+
+        self.assertIn("<!-- app shell marker -->\n<!doctype html>\n", normalized)
+
 
 class HelpTextTest(unittest.TestCase):
     def test_help_text_documents(self) -> None:
@@ -446,7 +590,7 @@ class HelpTextTest(unittest.TestCase):
         self.assertEqual(0, error.exception.code)
         help_text = output.getvalue()
         self.assertIn("Supported file types:", help_text)
-        self.assertIn("Always checked: .java, .py", help_text)
+        self.assertIn("Always checked: .java, .py, .html, .js, .ts, .yaml, .yml, .tsx, .jsx", help_text)
         self.assertIn("Optional .puml, .mmd via --include puml,mmd", help_text)
         self.assertIn("Exit codes:", help_text)
         self.assertIn("--blame", help_text)

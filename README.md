@@ -1,9 +1,23 @@
 # Eclipse Copyright Helper
 
-`eclipse_copyright.py` validates and normalizes Eclipse/Apache-2.0 copyright
+`copyright` validates and normalizes Eclipse/Apache-2.0 copyright
 headers for files changed in the current Git working tree compared with a base
 reference. It is intended for local maintenance and CI-style checks before a
 change is submitted.
+
+## Installation
+
+Install the tool from this repository:
+
+```sh
+python3 -m pip install -e .
+```
+
+After installation, run it from any Git repository with:
+
+```sh
+copyright --help
+```
 
 ## What It Checks
 
@@ -11,6 +25,13 @@ By default, the script checks changed and untracked files with these suffixes:
 
 - `.java`
 - `.py`
+- `.html`
+- `.js`
+- `.ts`
+- `.yaml`
+- `.yml`
+- `.tsx`
+- `.jsx`
 
 Optional file types can be included with `--include`:
 
@@ -30,43 +51,43 @@ modified, renamed, and type-changed files are included.
 Run a check against `main`:
 
 ```sh
-python3 eclipse_copyright.py --check
+copyright --check
 ```
 
 Fix non-compliant headers in place:
 
 ```sh
-python3 eclipse_copyright.py
+copyright
 ```
 
 Check against another base branch or ref:
 
 ```sh
-python3 eclipse_copyright.py --check --base origin/main
+copyright --check --base origin/main
 ```
 
 Use the current branch as the base ref:
 
 ```sh
-python3 eclipse_copyright.py --check --base-current
+copyright --check --base-current
 ```
 
 Include PlantUML and Mermaid files:
 
 ```sh
-python3 eclipse_copyright.py --check --include puml,mmd
+copyright --check --include puml,mmd
 ```
 
 Print a colored unified diff for each required change:
 
 ```sh
-python3 eclipse_copyright.py --check --verbose
+copyright --check --verbose
 ```
 
 Print Git blame authors for non-compliant files:
 
 ```sh
-python3 eclipse_copyright.py --check --blame
+copyright --check --blame
 ```
 
 ## Header Normalization
@@ -107,14 +128,23 @@ The script maps file suffixes to header styles:
 | --- | --- | --- |
 | `.java` | Java block comment | `/* ... */` with `*` body lines |
 | `.py` | Python line comments | `#` |
+| `.html` | HTML block comment | `<!-- ... -->` with `-` body lines |
+| `.js` | JavaScript block comment | `/* ... */` with `*` body lines |
+| `.ts` | TypeScript block comment | `/* ... */` with `*` body lines |
+| `.yaml` | YAML line comments | `#` |
+| `.yml` | YAML line comments | `#` |
+| `.tsx` | TSX block comment | `/* ... */` with `*` body lines |
+| `.jsx` | JSX block comment | `/* ... */` with `*` body lines |
 | `.puml` | PlantUML line comments | `'` |
 | `.mmd` | Mermaid line comments | `%%` |
 
 Python shebang and encoding lines are preserved before the generated header.
-For Java files, only the first leading block comment is treated as a possible
-header. For Python, PlantUML, and Mermaid files, the script consumes only
-leading lines that match known header content, so non-header content remains in
-the file body.
+For Java, JavaScript, TypeScript, JSX, and TSX files, only the first leading
+block comment is treated as a possible header. For HTML files, only a leading
+HTML comment containing copyright or SPDX header content is replaced. For
+Python, YAML, PlantUML, and Mermaid files, the script consumes only leading
+lines that match known header content, so non-header content remains in the file
+body.
 
 ## Check Mode vs Fix Mode
 
