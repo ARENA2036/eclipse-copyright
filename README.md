@@ -25,6 +25,13 @@ By default, the script checks changed and untracked files with these suffixes:
 
 - `.java`
 - `.py`
+- `.html`
+- `.js`
+- `.ts`
+- `.yaml`
+- `.yml`
+- `.tsx`
+- `.jsx`
 
 Optional file types can be included with `--include`:
 
@@ -121,14 +128,23 @@ The script maps file suffixes to header styles:
 | --- | --- | --- |
 | `.java` | Java block comment | `/* ... */` with `*` body lines |
 | `.py` | Python line comments | `#` |
+| `.html` | HTML block comment | `<!-- ... -->` with `-` body lines |
+| `.js` | JavaScript block comment | `/* ... */` with `*` body lines |
+| `.ts` | TypeScript block comment | `/* ... */` with `*` body lines |
+| `.yaml` | YAML line comments | `#` |
+| `.yml` | YAML line comments | `#` |
+| `.tsx` | TSX block comment | `/* ... */` with `*` body lines |
+| `.jsx` | JSX block comment | `/* ... */` with `*` body lines |
 | `.puml` | PlantUML line comments | `'` |
 | `.mmd` | Mermaid line comments | `%%` |
 
 Python shebang and encoding lines are preserved before the generated header.
-For Java files, only the first leading block comment is treated as a possible
-header. For Python, PlantUML, and Mermaid files, the script consumes only
-leading lines that match known header content, so non-header content remains in
-the file body.
+For Java, JavaScript, TypeScript, JSX, and TSX files, only the first leading
+block comment is treated as a possible header. For HTML files, only a leading
+HTML comment containing copyright or SPDX header content is replaced. For
+Python, YAML, PlantUML, and Mermaid files, the script consumes only leading
+lines that match known header content, so non-header content remains in the file
+body.
 
 ## Check Mode vs Fix Mode
 

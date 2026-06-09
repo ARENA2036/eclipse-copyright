@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Final, Literal
 
 
-HeaderStyle = Literal["java", "python", "puml", "mmd"]
+HeaderStyle = Literal["java", "python", "hash", "html", "puml", "mmd"]
 
 EXIT_SUCCESS: Final = 0
 EXIT_NON_COMPLIANT: Final = 1
@@ -44,7 +44,17 @@ HEADER_END: Final = " **********************************************************
 HEADER_BORDER: Final = "********************************************************************************"
 ARENA_COMPANY: Final = "ARENA2036 e.V."
 ECLIPSE_COMPANY: Final = "Contributors to the Eclipse Foundation"
-DEFAULT_SUFFIXES: Final = (".java", ".py")
+DEFAULT_SUFFIXES: Final = (
+    ".java",
+    ".py",
+    ".html",
+    ".js",
+    ".ts",
+    ".yaml",
+    ".yml",
+    ".tsx",
+    ".jsx",
+)
 OPTIONAL_SUFFIXES: Final = (".puml", ".mmd")
 SUPPORTED_SUFFIXES: Final = DEFAULT_SUFFIXES + OPTIONAL_SUFFIXES
 COLOR_GREEN: Final = "\033[32m"
@@ -53,10 +63,11 @@ COLOR_CYAN: Final = "\033[36m"
 COLOR_RESET: Final = "\033[0m"
 YEAR_RE: Final = re.compile(r"^\d{4}(,\d{4})*$")
 COPYRIGHT_RE: Final = re.compile(
-    r"^\s*(?:%%|\*|#|')\s+Copyright \(c\) "
+    r"^\s*(?:(?:%%|\*|#|')\s+|-\s+)?Copyright \(c\) "
     r"(?P<years>\d{4}(?:\s*,\s*\d{4})*) (?P<company>.+?)\s*$"
 )
 BLOCK_COMMENT_RE: Final = re.compile(r"\A(/\*.*?\*/\s*)", re.DOTALL)
+HTML_COMMENT_RE: Final = re.compile(r"\A(<!--.*?-->\s*)", re.DOTALL)
 PYTHON_ENCODING_RE: Final = re.compile(r"^#.*coding[:=]\s*[-\w.]+")
 
 NOTICE_TEXT = [
@@ -80,6 +91,13 @@ NOTICE_TEXT = [
 STYLE_BY_SUFFIX: Final[dict[str, HeaderStyle]] = {
     ".java": "java",
     ".py": "python",
+    ".html": "html",
+    ".js": "java",
+    ".ts": "java",
+    ".yaml": "hash",
+    ".yml": "hash",
+    ".tsx": "java",
+    ".jsx": "java",
     ".puml": "puml",
     ".mmd": "mmd",
 }
@@ -87,6 +105,7 @@ STYLE_BY_SUFFIX: Final[dict[str, HeaderStyle]] = {
 COMMENT_PREFIX_BY_STYLE: Final[dict[HeaderStyle, str]] = {
     "java": " *",
     "python": "#",
+    "hash": "#",
     "puml": "'",
     "mmd": "%%",
 }
@@ -231,6 +250,10 @@ def years_with_current_year(years: str | None) -> str:
 
 
 def format_header_line(style: HeaderStyle, text: str) -> str:
+    if style == "html":
+        if not text:
+            return "-"
+        return f"- {text}"
     prefix = COMMENT_PREFIX_BY_STYLE[style]
     if style == "mmd":
         return f"{prefix} {text}"
@@ -275,10 +298,14 @@ def build_header(
 
 
 def header_start_line(style: HeaderStyle) -> str:
+    if style == "html":
+        return "<!--"
     return HEADER_START if style == "java" else format_border_line(style)
 
 
 def header_end_line(style: HeaderStyle) -> str:
+    if style == "html":
+        return "-->"
     return HEADER_END if style == "java" else format_border_line(style)
 
 
@@ -287,6 +314,16 @@ def split_leading_comment(content: str) -> tuple[str | None, str]:
     if not match:
         return None, content
     return match.group(1), content[match.end():]
+
+
+def split_leading_html_comment(content: str) -> tuple[str | None, str]:
+    match = HTML_COMMENT_RE.match(content)
+    if not match:
+        return None, content
+    header = match.group(1)
+    if "Copyright (c)" not in header and "SPDX-License-Identifier" not in header:
+        return None, content
+    return header, content[match.end():]
 
 
 def split_python_prolog(content: str) -> tuple[str, str]:
@@ -354,6 +391,9 @@ def split_leading_header(content: str, style: HeaderStyle) -> tuple[str, str | N
     if style == "java":
         header, body = split_leading_comment(content)
         return "", header, body
+    if style == "html":
+        header, body = split_leading_html_comment(content)
+        return "", header, body
     return split_leading_line_comment_header(content, style)
 
 
@@ -367,10 +407,6 @@ def normalized_content(content: str, include_arena: bool = True, style: HeaderSt
         body = body.lstrip("\n")
 
     return prolog + header + "\n" + body
-
-
-def is_compliant(content: str, style: HeaderStyle = "java") -> bool:
-    return content == normalized_content(content, style=style)
 
 
 def colorize_diff_line(line: str) -> str:
@@ -492,7 +528,7 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Supported file types:\n"
-            "  Always checked: .java, .py\n"
+            "  Always checked: .java, .py, .html, .js, .ts, .yaml, .yml, .tsx, .jsx\n"
             "  Optional .puml, .mmd via --include puml,mmd \n"
             "\n"
             "Exit codes:\n"
@@ -533,7 +569,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-i",
         "--include",
-        help="Comma-separated optional file types to include in addition to Java and Python. Allowed: puml,mmd",
+        help="Comma-separated optional file types to include in addition to the defaults. Allowed: puml,mmd",
     )
     return parser
 
