@@ -286,7 +286,7 @@ def split_leading_comment(content: str) -> tuple[str | None, str]:
     match = BLOCK_COMMENT_RE.match(content)
     if not match:
         return None, content
-    return match.group(1), content[match.end() :]
+    return match.group(1), content[match.end():]
 
 
 def split_python_prolog(content: str) -> tuple[str, str]:
@@ -541,7 +541,6 @@ def build_parser() -> argparse.ArgumentParser:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = build_parser()
     return parser.parse_args(argv)
-
 
 
 def main() -> int:
